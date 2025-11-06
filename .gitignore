@@ -1,0 +1,95 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# SSL Certificates and Keys
+*.key
+*.pem
+*.crt
+*.csr
+*.p12
+*.pfx
+nginx/ssl/*
+!nginx/ssl/.gitkeep
+
+# Logs
+*.log
+logs/
+nginx/logs/
+*.log.*
+
+# Docker volumes
+volumes/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.project
+.classpath
+.settings/
+.DS_Store
+Thumbs.db
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Desktop.ini
+
+# Node modules (if any)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Backup files
+*.backup
+*.old
+*-backup
+*-old
+
+# Build artifacts
+dist/
+build/
+*.tar.gz
+*.zip
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Certbot/Let's Encrypt
+certbot/
+
+# Docker override files
+docker-compose.override.yml
+
+# Generated documentation
+docs/_build/
+site/

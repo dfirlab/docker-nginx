@@ -1,0 +1,113 @@
+# Example HTTPS Proxy Configuration
+# Rename this file to .conf to enable it
+# Update the placeholders with your actual values
+
+# HTTP to HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name example.com www.example.com;
+
+    # ACME challenge for Let's Encrypt (if using certbot)
+    location ^~ /.well-known/acme-challenge/ {
+        default_type "text/plain";
+        root /var/www/certbot;
+    }
+
+    # Redirect all HTTP traffic to HTTPS
+    location / {
+        return 301 https://$server_name$request_uri;
+    }
+}
+
+# HTTPS Server Block
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+
+    server_name example.com www.example.com;
+
+    # SSL Certificate Paths
+    ssl_certificate /etc/nginx/ssl/example.com/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/example.com/privkey.pem;
+    ssl_trusted_certificate /etc/nginx/ssl/example.com/chain.pem;
+
+    # Include SSL configuration
+    include /etc/nginx/includes/ssl.conf;
+
+    # Include security headers
+    include /etc/nginx/includes/security-headers.conf;
+
+    # Access and error logs (customize as needed)
+    access_log /var/log/nginx/example.com-access.log detailed;
+    error_log /var/log/nginx/example.com-error.log warn;
+
+    # Root directory (if serving static files)
+    root /var/www/html;
+    index index.html index.htm;
+
+    # Security: Deny access to hidden files
+    location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # Proxy to backend application
+    location / {
+        # Include proxy configuration
+        include /etc/nginx/includes/proxy.conf;
+
+        # Apply rate limiting
+        limit_req zone=general burst=20 nodelay;
+
+        # Backend application address
+        # Replace with your actual backend (e.g., http://app:3000)
+        proxy_pass http://backend:8080;
+
+        # Security: Prevent passing sensitive headers
+        proxy_hide_header X-Powered-By;
+
+        # Optional: Custom error pages
+        # error_page 502 503 504 /50x.html;
+    }
+
+    # Example: API endpoints with different rate limiting
+    location /api/ {
+        include /etc/nginx/includes/proxy.conf;
+
+        # Stricter rate limiting for API
+        limit_req zone=api burst=50 nodelay;
+
+        proxy_pass http://backend:8080;
+    }
+
+    # Example: Login endpoint with very strict rate limiting
+    location /login {
+        include /etc/nginx/includes/proxy.conf;
+
+        # Very strict rate limiting for login attempts
+        limit_req zone=login burst=3 nodelay;
+
+        proxy_pass http://backend:8080;
+    }
+
+    # Static files (images, CSS, JavaScript, etc.)
+    location ~* \.(jpg|jpeg|png|gif|ico|css|js|svg|woff|woff2|ttf|eot)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+
+        # If proxying static files from backend:
+        # include /etc/nginx/includes/proxy.conf;
+        # proxy_pass http://backend:8080;
+    }
+
+    # Security: Deny access to sensitive files
+    location ~* \.(env|log|sql|sh|key|pem)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+}
