@@ -1,0 +1,106 @@
+# Example Load Balancer Configuration
+# Rename this file to .conf to enable it
+# This example shows how to load balance across multiple backend servers
+
+# Upstream configuration for load balancing
+upstream backend_servers {
+    # Load balancing method: least_conn, ip_hash, or round-robin (default)
+    least_conn;
+
+    # Backend servers
+    # Replace with your actual backend servers
+    server backend1:8080 max_fails=3 fail_timeout=30s;
+    server backend2:8080 max_fails=3 fail_timeout=30s;
+    server backend3:8080 max_fails=3 fail_timeout=30s;
+
+    # Optional: Backup server (used only when primary servers are down)
+    # server backup-backend:8080 backup;
+
+    # Health check parameters
+    # max_fails: Maximum number of failed attempts before marking server as down
+    # fail_timeout: Time to wait before retrying a failed server
+
+    # Keep-alive connections to backend
+    keepalive 32;
+    keepalive_timeout 60s;
+}
+
+# HTTP to HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name lb.example.com;
+
+    # ACME challenge
+    location ^~ /.well-known/acme-challenge/ {
+        default_type "text/plain";
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$server_name$request_uri;
+    }
+}
+
+# HTTPS Load Balancer
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+
+    server_name lb.example.com;
+
+    # SSL Certificate Paths
+    ssl_certificate /etc/nginx/ssl/lb.example.com/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/lb.example.com/privkey.pem;
+    ssl_trusted_certificate /etc/nginx/ssl/lb.example.com/chain.pem;
+
+    # Include SSL configuration
+    include /etc/nginx/includes/ssl.conf;
+
+    # Include security headers
+    include /etc/nginx/includes/security-headers.conf;
+
+    # Logs
+    access_log /var/log/nginx/lb.example.com-access.log detailed;
+    error_log /var/log/nginx/lb.example.com-error.log warn;
+
+    # Proxy to load balanced backend
+    location / {
+        include /etc/nginx/includes/proxy.conf;
+
+        # Apply rate limiting
+        limit_req zone=general burst=20 nodelay;
+
+        # Proxy to upstream backend servers
+        proxy_pass http://backend_servers;
+
+        # Additional headers for load balancing
+        proxy_set_header X-Load-Balanced "true";
+
+        # Enable keep-alive to backend
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        # Health check endpoint (optional)
+        # This allows NGINX to check backend health
+    }
+
+    # Health check endpoint for load balancer
+    location /health {
+        access_log off;
+        return 200 "healthy\n";
+        add_header Content-Type text/plain;
+    }
+
+    # Status endpoint (requires nginx-module-vts or similar)
+    # Uncomment if you have the module installed
+    # location /status {
+    #     access_log off;
+    #     allow 10.0.0.0/8;  # Restrict to internal networks
+    #     allow 172.16.0.0/12;
+    #     allow 192.168.0.0/16;
+    #     deny all;
+    #     stub_status;
+    # }
+}
